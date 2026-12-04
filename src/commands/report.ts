@@ -6,6 +6,7 @@ import {
   type Batch,
   type PaymentOutcome,
   type PaymentStatus,
+  type ReportLocale,
   type RejectionCode,
 } from '@harambee-aid/core';
 import type { Config } from '../config.js';
@@ -21,11 +22,18 @@ const PAYMENT_STATUSES: readonly string[] = ['PAID', 'FAILED', 'PENDING', 'CANCE
 
 // the report is built from the ledger alone, so it holds submission ids and
 // amounts and no one's name or contact
+export interface ReportOptions {
+  format?: ReportFormat;
+  locale?: ReportLocale;
+}
+
 export function report(
   deps: { state: State; config: Config },
   name: string,
-  format: ReportFormat = 'markdown',
+  opts: ReportOptions = {},
 ): string {
+  const format = opts.format ?? 'markdown';
+  const locale = opts.locale;
   const { state, config } = deps;
   const record = state.getBatch(name);
   if (!record) throw new ReportError(`no batch named "${name}"`);
@@ -53,5 +61,7 @@ export function report(
     .map((t) => ({ submissionId: t.submissionId, status: t.paymentStatus as PaymentStatus }));
 
   const built = buildReport(batch, outcomes, config.amount.precision ?? 2);
-  return format === 'csv' ? renderReportCsv(built) : renderReportMarkdown(built);
+  if (format === 'csv') return renderReportCsv(built);
+  const localeOpts = locale !== undefined ? { locale } : {};
+  return renderReportMarkdown(built, localeOpts);
 }

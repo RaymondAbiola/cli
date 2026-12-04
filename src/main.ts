@@ -6,12 +6,13 @@ import {
   SdpError,
   SourceError,
 } from '@harambee-aid/connectors';
+import { SUPPORTED_LOCALES, type ReportLocale } from '@harambee-aid/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Command, CommanderError } from 'commander';
 import { discard } from './commands/discard.js';
 import { prepare, PrepareError } from './commands/prepare.js';
 import { push, PushError } from './commands/push.js';
-import { report, ReportError, type ReportFormat } from './commands/report.js';
+import { report, ReportError, type ReportFormat, type ReportOptions } from './commands/report.js';
 import { sample, SampleError } from './commands/sample.js';
 import { sync, SyncError } from './commands/sync.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
@@ -181,13 +182,21 @@ export async function run(
     .description('print a reconciliation report for donors. it holds no names or contacts')
     .requiredOption('-n, --name <name>', 'the batch to report on')
     .option('-f, --format <format>', 'markdown or csv', 'markdown')
+    .option('-l, --locale <code>', `translate the report: ${SUPPORTED_LOCALES.join(', ')}`)
     .option('-o, --output <file>', 'write the report to a file instead of printing it')
-    .action((opts: { name: string; format: string; output?: string }) =>
+    .action((opts: { name: string; format: string; locale?: string; output?: string }) =>
       withState((config, state) => {
         if (opts.format !== 'markdown' && opts.format !== 'csv') {
           throw new ReportError('the format must be markdown or csv');
         }
-        const text = report({ config, state }, opts.name, opts.format as ReportFormat);
+        if (opts.locale !== undefined && !(SUPPORTED_LOCALES as readonly string[]).includes(opts.locale)) {
+          throw new ReportError(
+            `unknown locale "${opts.locale}". supported: ${SUPPORTED_LOCALES.join(', ')}`,
+          );
+        }
+        const reportOpts: ReportOptions = { format: opts.format as ReportFormat };
+        if (opts.locale) reportOpts.locale = opts.locale as ReportLocale;
+        const text = report({ config, state }, opts.name, reportOpts);
         if (opts.output) {
           writeFileSync(opts.output, text);
           io.out(`Wrote ${opts.output}`);
