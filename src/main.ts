@@ -215,8 +215,9 @@ export async function run(
     .requiredOption('-s, --seed <text>', 'a seed chosen after payments finished, recorded so anyone can re-run it')
     .option('--size <count>', 'how many people')
     .option('--percent <percent>', 'what percent of the paid people, rounded up')
+    .option('--by <field>', 'group by this mapped field and sample from each group independently')
     .option('--exclude-previous', 'skip people who appeared in any earlier sample from this batch')
-    .action((opts: { name: string; seed: string; size?: string; percent?: string; excludePrevious?: boolean }) =>
+    .action((opts: { name: string; seed: string; size?: string; percent?: string; by?: string; excludePrevious?: boolean }) =>
       withState((config, state) => {
         const number = (text: string | undefined): number | undefined => {
           if (text === undefined) return undefined;
@@ -224,6 +225,11 @@ export async function run(
           if (!Number.isFinite(n)) throw new SampleError(`"${text}" is not a number`);
           return n;
         };
+        if (opts.by !== undefined && opts.by !== config.mapping.group) {
+          throw new SampleError(
+            `"${opts.by}" is not the configured group field. the config has mapping.group set to "${config.mapping.group ?? '(none)'}"`,
+          );
+        }
         const size = number(opts.size);
         const percent = number(opts.percent);
         const r = sample(
@@ -233,10 +239,12 @@ export async function run(
             seed: opts.seed,
             ...(size !== undefined ? { size } : {}),
             ...(percent !== undefined ? { percent } : {}),
+            ...(opts.by !== undefined ? { by: opts.by } : {}),
             ...(opts.excludePrevious ? { excludePrevious: true } : {}),
           },
         );
         io.out(`Sampled ${r.sampled} of ${r.paid} paid people with seed "${opts.seed}".`);
+        if (r.stratified) io.out(`Grouped by: ${opts.by}`);
         io.out(`List: ${r.path}`);
       }),
     );
