@@ -12,6 +12,7 @@ export interface SampleOptions {
   seed: string;
   size?: number;
   percent?: number;
+  excludePrevious?: boolean;
 }
 
 export interface SampleResult {
@@ -37,16 +38,21 @@ export function sample(
     throw new SampleError(`nobody in "${name}" is marked paid yet. run sync first`);
   }
 
+  const exclude = opts.excludePrevious ? state.sampledIds(name, opts.seed) : [];
+
   let ids: string[];
   try {
     ids = sampleIds(
       paid.map((t) => t.submissionId),
-      opts,
+      { seed: opts.seed, ...(opts.size !== undefined ? { size: opts.size } : {}), ...(opts.percent !== undefined ? { percent: opts.percent } : {}), ...(exclude.length > 0 ? { exclude } : {}) },
     );
   } catch (err) {
     if (err instanceof RangeError) throw new SampleError(err.message);
     throw err;
   }
+
+  const sampleName = `${opts.seed}`;
+  state.recordSample(name, sampleName, ids);
 
   const amount = new Map(paid.map((t) => [t.submissionId, t.amount]));
   const rows = ids.map((id) => `${id},${amount.get(id) ?? ''}`);

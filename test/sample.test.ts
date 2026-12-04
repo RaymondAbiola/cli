@@ -88,3 +88,33 @@ describe('sample refuses', () => {
     expect(() => pick({ seed: 'x', percent: 0 })).toThrow(SampleError);
   });
 });
+
+describe('sample - exclude previous', () => {
+  it('records sampled ids in the ledger', () => {
+    const r = pick({ seed: 'run1', size: 5 });
+    const recorded = state.sampledIds('Nov');
+    expect(recorded).toHaveLength(5);
+    expect(ids(r.path).every((id) => recorded.includes(id))).toBe(true);
+  });
+
+  it('skips previously sampled people when --exclude-previous is set', () => {
+    const first = ids(pick({ seed: 'run1', size: 5 }).path);
+    const second = ids(pick({ seed: 'run2', size: 5, excludePrevious: true }).path);
+    const overlap = second.filter((id) => first.includes(id));
+    expect(overlap).toHaveLength(0);
+  });
+
+  it('a donor can re-run with the same seed and exclusions to verify the sample', () => {
+    pick({ seed: 'run1', size: 5 });
+    const a = ids(pick({ seed: 'run2', size: 5, excludePrevious: true }).path);
+    const b = ids(pick({ seed: 'run2', size: 5, excludePrevious: true }).path);
+    expect(a).toEqual(b);
+  });
+
+  it('without the flag, previous samples are not excluded', () => {
+    pick({ seed: 'run1', size: 5 });
+    const second = ids(pick({ seed: 'run2', size: 5 }).path);
+    // second sample CAN overlap with first (no guarantee of no overlap)
+    expect(second).toHaveLength(5);
+  });
+});

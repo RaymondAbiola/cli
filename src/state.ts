@@ -55,6 +55,12 @@ const SCHEMA = `
     code TEXT NOT NULL,
     detail TEXT
   );
+  CREATE TABLE IF NOT EXISTS samples (
+    batch_name TEXT NOT NULL,
+    sample_name TEXT NOT NULL,
+    submission_id TEXT NOT NULL,
+    PRIMARY KEY (batch_name, sample_name, submission_id)
+  );
 `;
 
 type Row = Record<string, unknown>;
@@ -246,6 +252,36 @@ export class State {
     if (Number(result.changes) === 0) {
       throw new StateError(`submission ${submissionId} was never staged`);
     }
+  }
+
+  // stores which submission ids appeared in a named sample, so they can be
+  // excluded from future runs
+  recordSample(batchName: string, sampleName: string, ids: readonly string[]): void {
+    const insert = this.db.prepare(
+      'INSERT OR IGNORE INTO samples (batch_name, sample_name, submission_id) VALUES (?, ?, ?)',
+    );
+    this.db.exec('BEGIN');
+    try {
+      for (const id of ids) insert.run(batchName, sampleName, id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  // returns ids from all samples for this batch, optionally excluding one
+  // sample by name. passing the current seed excludes it so a re-run gets the
+  // same pool and therefore the same result
+  sampledIds(batchName: string, excludeSampleName?: string): string[] {
+    const rows = excludeSampleName !== undefined
+      ? (this.db
+          .prepare('SELECT DISTINCT submission_id FROM samples WHERE batch_name = ? AND sample_name != ?')
+          .all(batchName, excludeSampleName) as Row[])
+      : (this.db
+          .prepare('SELECT DISTINCT submission_id FROM samples WHERE batch_name = ?')
+          .all(batchName) as Row[]);
+    return rows.map((r) => r['submission_id'] as string);
   }
 }
 

@@ -215,7 +215,8 @@ export async function run(
     .requiredOption('-s, --seed <text>', 'a seed chosen after payments finished, recorded so anyone can re-run it')
     .option('--size <count>', 'how many people')
     .option('--percent <percent>', 'what percent of the paid people, rounded up')
-    .action((opts: { name: string; seed: string; size?: string; percent?: string }) =>
+    .option('--exclude-previous', 'skip people who appeared in any earlier sample from this batch')
+    .action((opts: { name: string; seed: string; size?: string; percent?: string; excludePrevious?: boolean }) =>
       withState((config, state) => {
         const number = (text: string | undefined): number | undefined => {
           if (text === undefined) return undefined;
@@ -232,6 +233,7 @@ export async function run(
             seed: opts.seed,
             ...(size !== undefined ? { size } : {}),
             ...(percent !== undefined ? { percent } : {}),
+            ...(opts.excludePrevious ? { excludePrevious: true } : {}),
           },
         );
         io.out(`Sampled ${r.sampled} of ${r.paid} paid people with seed "${opts.seed}".`);
