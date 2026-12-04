@@ -2,6 +2,8 @@ import {
   REJECTION_CODES,
   buildReport,
   renderReportCsv,
+  renderReportHtml,
+  renderReportJson,
   renderReportMarkdown,
   type Batch,
   type PaymentOutcome,
@@ -16,7 +18,7 @@ export class ReportError extends Error {
   override name = 'ReportError';
 }
 
-export type ReportFormat = 'markdown' | 'csv';
+export type ReportFormat = 'markdown' | 'csv' | 'json' | 'html';
 
 const PAYMENT_STATUSES: readonly string[] = ['PAID', 'FAILED', 'PENDING', 'CANCELED'];
 
@@ -62,6 +64,8 @@ export function report(
 
   const built = buildReport(batch, outcomes, config.amount.precision ?? 2);
   if (format === 'csv') return renderReportCsv(built);
+  if (format === 'json') return renderReportJson(built);
   const localeOpts = locale !== undefined ? { locale } : {};
+  if (format === 'html') return renderReportHtml(built, localeOpts);
   return renderReportMarkdown(built, localeOpts);
 }

@@ -83,6 +83,41 @@ describe('report', () => {
   });
 });
 
+describe('report - json format', () => {
+  it('returns parseable json with the batch name', () => {
+    const json = JSON.parse(report(deps(), 'Nov', { format: 'json' })) as { name: string };
+    expect(json.name).toBe('Nov');
+  });
+
+  it('holds no names or contacts in json output', () => {
+    const text = report(deps(), 'Nov', { format: 'json' });
+    for (const secret of ['Person', '254712345678', '1990-04-12']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+});
+
+describe('report - html format', () => {
+  it('returns an html document with the batch name', () => {
+    const html = report(deps(), 'Nov', { format: 'html' });
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('Nov');
+  });
+
+  it('holds no names or contacts in html output', () => {
+    const html = report(deps(), 'Nov', { format: 'html' });
+    for (const secret of ['Person', '254712345678', '1990-04-12']) {
+      expect(html).not.toContain(secret);
+    }
+  });
+
+  it('translates the html report when a locale is given', () => {
+    const html = report(deps(), 'Nov', { format: 'html', locale: 'sw' });
+    expect(html).toContain('Upatanisho');
+    expect(html).toContain('lang="sw"');
+  });
+});
+
 describe('report - locale option', () => {
   it('translates the markdown report when a locale is given', () => {
     const md = report(deps(), 'Nov', { locale: 'fr' });

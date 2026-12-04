@@ -177,17 +177,19 @@ export async function run(
       }),
     );
 
+  const REPORT_FORMATS: readonly string[] = ['markdown', 'csv', 'json', 'html'];
+
   program
     .command('report')
     .description('print a reconciliation report for donors. it holds no names or contacts')
     .requiredOption('-n, --name <name>', 'the batch to report on')
-    .option('-f, --format <format>', 'markdown or csv', 'markdown')
+    .option('-f, --format <format>', 'markdown, csv, json, or html', 'markdown')
     .option('-l, --locale <code>', `translate the report: ${SUPPORTED_LOCALES.join(', ')}`)
     .option('-o, --output <file>', 'write the report to a file instead of printing it')
     .action((opts: { name: string; format: string; locale?: string; output?: string }) =>
       withState((config, state) => {
-        if (opts.format !== 'markdown' && opts.format !== 'csv') {
-          throw new ReportError('the format must be markdown or csv');
+        if (!REPORT_FORMATS.includes(opts.format)) {
+          throw new ReportError(`the format must be one of: ${REPORT_FORMATS.join(', ')}`);
         }
         if (opts.locale !== undefined && !(SUPPORTED_LOCALES as readonly string[]).includes(opts.locale)) {
           throw new ReportError(
